@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GCP sample data</title>
+<style>
+:root {
+  --ink:#16233d; --soft:#5a6780; --line:#d3dae5; --field:#f1f4f8; --page:#fff;
+  --gen:#1c5fb8; --gen-bg:#e6effa; --real:#9a5b00; --real-bg:#fdf0d9; --hash:#6a3fa0; --hash-bg:#f0e9f9;
+  --none:#5a6780; --none-bg:#eceff4; --bad:#a8201a; --btn:#16233d; --btn-ink:#fff;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --ink:#e6ebf4; --soft:#9fabc0; --line:#35425a; --field:#1e2a40; --page:#141d2f;
+  --gen:#8fbcf5; --gen-bg:#1c3557; --real:#f0bd68; --real-bg:#463414; --hash:#c7a6f0; --hash-bg:#392a55;
+  --none:#9fabc0; --none-bg:#27334a; --bad:#ff9d94; --btn:#e6ebf4; --btn-ink:#141d2f; color-scheme:dark;
+} }
+* { box-sizing:border-box }
+body { margin:0; background:var(--page); color:var(--ink); font:16px/1.5 "Avenir Next","Segoe UI Variable Text","Segoe UI",Roboto,sans-serif }
+main { max-width:1180px; margin:0 auto; padding:32px 24px 120px }
+h1 { font-size:22px; margin:0 0 20px; font-weight:650 }
+h2 { font-size:18px; margin:40px 0 4px; font-weight:650 }
+p { margin:0; max-width:75ch } .soft { color:var(--soft) } .small { font-size:14px }
+input,select,button,textarea { font:inherit; color:inherit }
+input[type=text],input[type=number],select,textarea { background:var(--page); border:1px solid var(--line); border-radius:4px; padding:7px 9px; min-width:0 }
+:focus-visible { outline:2px solid var(--gen); outline-offset:1px }
+button { background:none; border:1px solid var(--line); border-radius:4px; padding:8px 14px; cursor:pointer }
+button.main { background:var(--btn); color:var(--btn-ink); border-color:var(--btn); font-weight:600 }
+button:disabled { opacity:.5; cursor:default }
+button.link { border:0; padding:4px 0; text-decoration:underline; text-underline-offset:3px }
+#open { display:flex; gap:8px }
+#path { flex:1; font-size:18px; padding:11px 13px; border-color:var(--soft) }
+details { margin-top:10px } summary { cursor:pointer; width:max-content }
+.opts { display:flex; flex-wrap:wrap; gap:16px; margin-top:10px }
+.opts label, #bar label { display:flex; align-items:center; gap:8px }
+#error { color:var(--bad); margin-top:14px } #error:empty { display:none }
+.head { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:8px 20px; margin-bottom:12px }
+.scroll { overflow-x:auto; border:1px solid var(--line); border-radius:4px }
+table { border-collapse:collapse; width:100% }
+th { text-align:left; font-weight:600; font-size:14px; background:var(--field); white-space:nowrap }
+th,td { padding:7px 10px; border-bottom:1px solid var(--line) } tr:last-child td { border-bottom:0 }
+#schema td input[type=text] { width:100%; min-width:130px } #schema select { width:100%; min-width:120px }
+#schema tr.off td:not(:first-child) { opacity:.4 }
+td.src { overflow-wrap:anywhere; min-width:140px }
+td.src span { display:block; font-size:13px; color:var(--soft) }
+select.generate, .t-generate { background:var(--gen-bg); color:var(--gen) }
+select.keep, .t-keep { background:var(--real-bg); color:var(--real) }
+select.hash, .t-hash { background:var(--hash-bg); color:var(--hash) }
+select.null, .t-null { background:var(--none-bg); color:var(--none) }
+#preview th { border-bottom:0 } #preview td { white-space:nowrap; max-width:320px; overflow:hidden; text-overflow:ellipsis; font-size:14px; font-variant-numeric:tabular-nums }
+#preview td.empty { color:var(--soft); font-style:italic }
+#notes { margin:12px 0 0; padding-left:20px } #notes:empty { display:none }
+.warn { color:var(--real); margin-top:10px }
+#bar { position:sticky; bottom:0; background:var(--page); border-top:1px solid var(--line); padding:14px 0; margin-top:28px; display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center }
+#rows { width:120px } #seed { width:110px } #status { margin-left:auto }
+dialog { width:min(680px,92vw); border:1px solid var(--line); border-radius:6px; background:var(--page); color:var(--ink); padding:22px }
+dialog::backdrop { background:rgba(10,18,34,.5) }
+textarea { width:100%; height:260px; margin:12px 0; font:14px/1.45 ui-monospace,Menlo,Consolas,monospace }
+.row { display:flex; gap:8px; justify-content:flex-end; align-items:center }
+[hidden] { display:none !important }
+@media (max-width:640px) { main { padding:20px 14px 60px } #open { flex-direction:column } #bar { position:static } #status { margin-left:0; width:100% } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Make sample data from a GCP path</h1>
+  <form id="open">
+    <input type="text" id="path" required autocomplete="off" spellcheck="false" aria-label="Cloud Storage path or BigQuery table" placeholder="gs://bucket/folder/  or  project.dataset.table">
+    <button class="main" id="openBtn">Read schema</button>
+  </form>
+  <p class="soft small" id="where" style="margin-top:8px"></p>
+  <details>
+    <summary class="small">Reading options</summary>
+    <div class="opts small">
+      <label>Rows come from <select id="how"><option value="random">random files and positions</option><option value="first">the start</option></select></label>
+      <label>CSV header <select id="header"><option value="auto">detect</option><option value="yes">first line is a header</option><option value="no">no header</option></select></label>
+      <label>CSV separator <select id="delimiter"><option value="auto">detect</option><option value=",">comma</option><option value="&#9;">tab</option><option value="|">pipe</option><option value=";">semicolon</option></select></label>
+    </div>
+  </details>
+  <p id="error" role="alert"></p>
+
+  <section id="work" hidden>
+    <div class="head">
+      <div><h2>Schema</h2><p class="soft small" id="found"></p></div>
+      <div class="row small">
+        <label>Set all to <select id="all"><option value="">choose</option></select></label>
+        <button class="link" id="addCol">Add column</button>
+        <button class="link" id="editJson">Edit as JSON</button>
+      </div>
+    </div>
+    <div class="scroll"><table id="schema">
+      <thead><tr><th><input type="checkbox" id="every" checked aria-label="Include every column"></th><th>Source column</th><th>Name in sample</th><th>Type</th><th>Values</th><th>List or range</th></tr></thead>
+      <tbody></tbody></table></div>
+    <p class="warn small" id="warn" hidden></p>
+
+    <div id="bar">
+      <label>Rows <input type="number" id="rows" min="1" value="1000"></label>
+      <label>Format <select id="format"><option value="csv">CSV</option><option value="jsonl">JSON lines</option><option value="parquet">Parquet</option></select></label>
+      <label title="Use the same number to get the same sample again">Seed <input type="number" id="seed" min="0" placeholder="random"></label>
+      <button id="previewBtn">Preview</button>
+      <button class="main" id="downloadBtn">Download sample</button>
+      <span class="soft small" id="status" role="status"></span>
+    </div>
+    <ul id="notes" class="small"></ul>
+
+    <div id="result" hidden>
+      <h2>Preview</h2>
+      <p class="soft small" style="margin-bottom:12px">Up to 20 rows. Column colors match the Values setting above.</p>
+      <div class="scroll"><table id="preview"></table></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgT">
+  <h2 id="dlgT" style="margin-top:0">Schema as JSON</h2>
+  <p class="soft small">Copy this to reuse later, or paste your own. A BigQuery schema file works too: columns that match the source by name are filled from it, and the rest are created.</p>
+  <textarea id="json" spellcheck="false" aria-label="Schema JSON"></textarea>
+  <p id="jsonErr" class="small" style="color:var(--bad)"></p>
+  <div class="row"><button id="cancel">Cancel</button><button class="main" id="apply">Apply schema</button></div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const TYPES = ["original","string","int64","float64","boolean","date","timestamp"];
+const RULES = {generate:"Generate", keep:"Keep real", hash:"Hash", null:"Leave empty"};
+const HINT = "A, B, C or 1..100";
+let cfg = {max_rows:100000, real_values:false, paths:[]}, source = [], cols = [], opened = null;
+
+function el(tag, props={}, ...kids){ const e=document.createElement(tag); Object.assign(e,props); e.append(...kids); return e }
+function rulesFor(c){ return Object.keys(RULES).filter(r => (r!=="keep"||(cfg.real_values&&c.source)) && (r!=="hash"||c.source)) }
+function options(list, value){ return list.map(([v,t]) => el("option",{value:v,textContent:t,selected:v===value})) }
+function fail(m){ $("error").textContent = m||"" }
+
+async function call(url, body){
+  let r;
+  try { r = await fetch(url, body && {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)}) }
+  catch { throw new Error("Couldn't reach the app. Check your connection, then reload the page.") }
+  if (!r.ok) {
+    const j = await r.json().catch(()=>({}));
+    if (Array.isArray(j.detail)) throw new Error("Check " + j.detail[0].loc.slice(1).join(" ") + ": " + j.detail[0].msg);
+    throw new Error(j.error || "The app couldn't finish that. Try fewer rows, or try again in a minute.");
+  }
+  return r;
+}
+async function busy(btn, text, work){
+  fail(); btn.disabled = true; const was = btn.textContent; btn.textContent = text;
+  try { await work() } catch(e) { fail(e.message); $("error").scrollIntoView({block:"nearest"}) }
+  btn.disabled = false; btn.textContent = was;
+}
+function size(b){ const u=["bytes","KB","MB","GB","TB"]; let i=0; while(b>=1024&&i<4){b/=1024;i++} return (i?b.toFixed(1):b)+" "+u[i] }
+function reading(){ return {path:$("path").value.trim(), how:$("how").value, header:$("header").value, delimiter:$("delimiter").value} }
+
+$("open").onsubmit = e => { e.preventDefault(); busy($("openBtn"), "Reading…", async () => {
+  const req = reading(), info = await (await call("/api/schema", req)).json();
+  opened = req; source = info.columns;
+  cols = source.map(s => ({on:true, name:s.name, source:s.name, type:"original", rule:"generate", values:""}));
+  const parts = [info.format==="BigQuery table" ? info.format : `${info.files.toLocaleString()} ${info.format} file${info.files===1?"":"s"}, ${size(info.bytes)}`,
+                 `${source.length} columns`];
+  if (info.rows!=null) parts.push(`${info.rows.toLocaleString()} rows`);
+  $("found").textContent = parts.join(", ") + ". Types come from the first rows read.";
+  notes(info.notes); $("work").hidden = false; $("result").hidden = true; $("status").textContent = ""; draw();
+}) };
+
+function draw(){
+  const body = $("schema").tBodies[0]; body.replaceChildren();
+  cols.forEach((c,i) => {
+    const s = source.find(x => x.name===c.source), label = c.name || "new column";
+    const tr = el("tr",{className:c.on?"":"off"});
+    const on = el("input",{type:"checkbox",checked:c.on}); on.setAttribute("aria-label","Include "+label);
+    on.onchange = () => { c.on=on.checked; tr.className=c.on?"":"off"; warn() };
+    const name = el("input",{type:"text",value:c.name}); name.setAttribute("aria-label","Name in sample for "+label); name.oninput = () => c.name=name.value;
+    const type = el("select",{},...options(TYPES.filter(t=>c.source||t!=="original").map(t=>[t,t==="original"?"same as source":t]), c.type));
+    type.setAttribute("aria-label","Type of "+label); type.onchange = () => c.type=type.value;
+    const vals = el("input",{type:"text",value:c.values,placeholder:HINT,disabled:c.rule!=="generate"}); vals.setAttribute("aria-label","List or range for "+label); vals.oninput = () => c.values=vals.value;
+    const rule = el("select",{className:c.rule},...options(rulesFor(c).map(r=>[r,RULES[r]]), c.rule));
+    rule.setAttribute("aria-label","Values for "+label); rule.onchange = () => { c.rule=rule.value; rule.className=c.rule; vals.disabled=c.rule!=="generate"; warn() };
+    const src = el("td",{className:"src"});
+    if (s) src.append(s.name, el("span",{textContent:s.type+(s.empty?`, ${s.empty<.01?"under 1":Math.round(s.empty*100)}% empty`:"")}));
+    else { const x=el("button",{className:"link small",textContent:"Remove"}); x.onclick=()=>{cols.splice(i,1);draw()}; src.append("New column ",el("span",{},x)) }
+    tr.append(el("td",{},on), src, el("td",{},name), el("td",{},type), el("td",{},rule), el("td",{},vals));
+    body.append(tr);
+  });
+  warn();
+}
+function warn(){
+  const risky = cols.filter(c => c.on && c.rule==="keep" && source.find(s=>s.name===c.source)?.sensitive).map(c=>c.source);
+  $("warn").hidden = !risky.length;
+  $("warn").textContent = "These look like personal data and will be real values: " + risky.join(", ") + ".";
+  $("every").checked = cols.every(c=>c.on);
+}
+$("every").onchange = e => { cols.forEach(c=>c.on=e.target.checked); draw() };
+$("all").onchange = e => { const r=e.target.value; if(r) cols.forEach(c=>{ if(rulesFor(c).includes(r)) c.rule=r }); e.target.value=""; draw() };
+$("addCol").onclick = () => { cols.push({on:true,name:"",source:null,type:"string",rule:"generate",values:""}); draw(); $("schema").tBodies[0].lastElementChild.querySelector("input[type=text]").focus() };
+
+const BQ = {STRING:"string",INTEGER:"int64",INT64:"int64",INT:"int64",FLOAT:"float64",FLOAT64:"float64",NUMERIC:"float64",BIGNUMERIC:"float64",BOOLEAN:"boolean",BOOL:"boolean",DATE:"date",TIMESTAMP:"timestamp",DATETIME:"timestamp",DOUBLE:"float64",LONG:"int64"};
+$("editJson").onclick = () => { $("json").value = JSON.stringify(cols.filter(c=>c.on).map(({on,...c})=>c),null,2); $("jsonErr").textContent=""; $("dlg").showModal() };
+$("cancel").onclick = () => $("dlg").close();
+$("apply").onclick = () => {
+  try {
+    let j = JSON.parse($("json").value); j = Array.isArray(j) ? j : j.fields || j.columns;
+    if (!Array.isArray(j) || !j.length) throw new Error("It needs to be a list of columns.");
+    cols = j.map(f => {
+      if (!f || typeof f.name!=="string" || !f.name.trim()) throw new Error("Every column needs a name.");
+      const src = f.source===undefined ? (source.find(s=>s.name===f.name)||source.find(s=>s.name.toLowerCase()===f.name.toLowerCase()))?.name??null : f.source;
+      if (src && !source.some(s=>s.name===src)) throw new Error(`The source has no column called ${src}.`);
+      const t = String(f.type||"original"), nested = /^(RECORD|STRUCT|JSON)$/i.test(t) || f.mode==="REPEATED";
+      const type = TYPES.includes(t) ? t : nested ? "original" : BQ[t.toUpperCase().split("(")[0]];
+      if (!type) throw new Error(`${f.name} has type ${t}. Use one of: ${TYPES.join(", ")}.`);
+      const c = {on:true,name:f.name,source:src,type:!src&&type==="original"?"string":type,rule:String(f.rule??"generate"),values:String(f.values||"")};
+      if (!rulesFor(c).includes(c.rule)) throw new Error(`${f.name} can't use the rule ${c.rule}. Use one of: ${rulesFor(c).join(", ")}.`);
+      return c;
+    });
+    $("dlg").close(); draw();
+  } catch(e) { $("jsonErr").textContent = e instanceof SyntaxError ? "That isn't valid JSON: " + e.message : e.message }
+};
+
+function request(){
+  const rows = Number($("rows").value);
+  if (!Number.isInteger(rows) || rows<1 || rows>cfg.max_rows) throw new Error(`Rows must be a whole number from 1 to ${cfg.max_rows.toLocaleString()}.`);
+  const use = cols.filter(c=>c.on).map(({on,...c})=>({...c,name:c.name.trim()}));
+  if (!use.length) throw new Error("Include at least one column.");
+  if (use.some(c=>!c.name)) throw new Error("Give every new column a name.");
+  return {...opened, rows, columns:use, format:$("format").value, seed:$("seed").value===""?null:Number($("seed").value)};
+}
+function notes(list){ $("notes").replaceChildren(...(list||[]).map(n=>el("li",{textContent:n}))) }
+
+$("previewBtn").onclick = () => busy($("previewBtn"), "Generating…", async () => {
+  const req = request(), p = await (await call("/api/preview", req)).json();
+  const kinds = req.columns.map(c=>c.rule);
+  $("preview").replaceChildren(
+    el("thead",{},el("tr",{},...p.columns.map((c,i)=>el("th",{textContent:c,className:"t-"+kinds[i]})))),
+    el("tbody",{},...p.rows.map(r=>el("tr",{},...r.map(v=>el("td",v===null?{textContent:"empty",className:"empty"}:{textContent:v,title:v}))))));
+  notes(p.notes); $("result").hidden=false; $("result").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"nearest"});
+});
+$("downloadBtn").onclick = () => busy($("downloadBtn"), "Generating…", async () => {
+  $("status").textContent = "";
+  const r = await call("/api/sample", request()), blob = await r.blob();
+  const a = el("a",{href:URL.createObjectURL(blob),download:/filename="(.+?)"/.exec(r.headers.get("Content-Disposition"))[1]});
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  notes(JSON.parse(decodeURIComponent(r.headers.get("X-Notes"))));
+  $("status").textContent = `Downloaded ${Number(r.headers.get("X-Rows")).toLocaleString()} rows, ${size(blob.size)}`;
+});
+
+call("/api/config").then(r=>r.json()).then(c => {
+  cfg = c; $("rows").max = c.max_rows;
+  $("all").append(...options(Object.keys(RULES).filter(r=>r!=="keep"||c.real_values).map(r=>[r,RULES[r]])));
+  $("where").textContent = !c.paths.length ? "No paths are open yet. Whoever runs this app needs to set ALLOWED_PATHS."
+    : c.paths.includes("*") ? "Reads Parquet, ORC, Avro, CSV and JSON files, and BigQuery tables."
+    : "Open to this app: " + c.paths.join(", ");
+}).catch(e=>fail(e.message));
+</script>
+</body>
+</html>

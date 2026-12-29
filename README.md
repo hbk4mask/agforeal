@@ -1,5 +1,7 @@
 # Sourcework — source onboarding agent
 
+> This repository holds more than one agent. This page covers Sourcework, which lives at the root. The others, and how to add one, are in [agents/](agents/README.md).
+
 A runnable onboarding workbench for Parquet event sources. The intended production path is **BigQuery analysis → review policy → Spark Scala cleaning → post-cleaning validation**. An exact local Parquet engine makes the workflow testable without cloud credentials.
 
 The workspace did not contain the existing product, so this is an independent FastAPI service and browser dashboard with an API integration boundary. It uses deterministic rules and code generation, not an LLM making unsupervised decisions about identifiers.
